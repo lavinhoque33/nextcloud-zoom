@@ -36,6 +36,16 @@ independently, even when a document mixes page sizes. To use another reader, cho
 Tap once or scroll to hide the filename and Android's system bars. Double-tap the page to bring them back.
 You can also swipe from the screen edge for system navigation. Back restores the file list's toolbar and bottom tabs.
 
+Scrolling shows a page slider on the right edge with the current page and the page count. It hides again
+after a moment of no scrolling; drag the handle while it is visible to jump through the document.
+Pinch to zoom a page up to 4×. Once the pinch ends, the visible pages are rendered again at a higher resolution
+(up to 8 megapixels per page), so small print stays readable. While zoomed in, drag in any direction to pan, and
+pinch back out to return to fit-width.
+
+PDF thumbnails in the file list show the top of the first page. Downloaded PDFs get their thumbnail on the phone;
+other PDFs use the server's preview, which needs `OC\Preview\PDF` in the server's `enabledPreviewProviders`
+(plus Imagick and Ghostscript). In grid view a PDF's page fills its cell.
+
 ## Naming DeviantArt shares
 
 Chrome shares an image as a temporary file named after the current time (`17954983418615250855942575203020.jpeg`)

@@ -42,6 +42,7 @@ import com.owncloud.android.lib.common.utils.Log_OC;
 import com.owncloud.android.lib.resources.files.model.ServerFileInterface;
 import com.owncloud.android.lib.resources.trashbin.model.TrashbinFile;
 import com.owncloud.android.ui.adapter.DiskLruImageCache;
+import com.owncloud.android.ui.preview.pdf.PdfPageRenderer;
 import com.owncloud.android.utils.BitmapUtils;
 import com.owncloud.android.utils.FileStorageUtils;
 import com.owncloud.android.utils.MimeTypeUtil;
@@ -55,6 +56,8 @@ import java.io.InputStream;
 import java.lang.ref.WeakReference;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -92,6 +95,13 @@ public final class ThumbnailsCacheManager {
     private static OwnCloudClient mClient;
     public static final int THUMBNAIL_SIZE_IN_KB = 512;
     private static final int RESIZED_IMAGE_SIZE_IN_KB = 10240;
+
+    /**
+     * Remote ids of PDFs the server returned no preview for, although they were tried without the server's
+     * has-preview flag (that flag is stale for folders synced before PDF previews were enabled). Remembered for
+     * the app process so the list doesn't re-request them on every bind.
+     */
+    private static final Set<String> pdfsWithoutServerPreview = ConcurrentHashMap.newKeySet();
 
     public static final Bitmap mDefaultImg = BitmapFactory.decodeResource(MainApp.getAppContext().getResources(),
             R.drawable.file_image);
@@ -474,6 +484,8 @@ public final class ThumbnailsCacheManager {
             int pxH;
             pxW = pxH = getThumbnailDimension();
 
+            boolean isPdf = MimeTypeUtil.isPDF(file.getMimeType());
+
             // Generate thumbnail from local file if available
             if (file instanceof OCFile ocFile && ocFile.isDown()) {
                 Log_OC.d(TAG, "Generating thumbnail from local file: " + ocFile.getFileName());
@@ -482,6 +494,8 @@ public final class ThumbnailsCacheManager {
                 if (MimeTypeUtil.isVideo(ocFile)) {
                     bitmap = ThumbnailUtils.createVideoThumbnail(ocFile.getStoragePath(),
                                                                  MediaStore.Images.Thumbnails.MINI_KIND);
+                } else if (isPdf) {
+                    bitmap = PdfPageRenderer.renderFirstPageThumbnail(ocFile.getStoragePath(), pxW, pxH);
                 } else {
                     bitmap = BitmapUtils.decodeSampledBitmapFromFile(ocFile.getStoragePath(), pxW, pxH);
                 }
@@ -491,7 +505,12 @@ public final class ThumbnailsCacheManager {
                         bitmap = BitmapUtils.centerCropOnPngBackground(bitmap, pxW, pxH);
                     }
 
-                    thumbnail = addThumbnailToCache(imageKey, bitmap, ocFile.getStoragePath(), pxW, pxH);
+                    if (isPdf) {
+                        // Already rendered at thumbnail size and cropped to the top of the page.
+                        thumbnail = bitmap;
+                    } else {
+                        thumbnail = addThumbnailToCache(imageKey, bitmap, ocFile.getStoragePath(), pxW, pxH);
+                    }
                     ocFile.setUpdateThumbnailNeeded(false);
                     mStorageManager.saveFile(ocFile);
                 }
@@ -514,7 +533,8 @@ public final class ThumbnailsCacheManager {
                 }
             }
 
-            boolean serverHasPreview = !(file instanceof OCFile) || ((OCFile) file).isPreviewAvailable();
+            boolean serverHasPreview = !(file instanceof OCFile ocFile) || ocFile.isPreviewAvailable()
+                || (isPdf && !pdfsWithoutServerPreview.contains(file.getRemoteId()));
 
             if (thumbnail == null && !serverHasPreview) {
                 Log_OC.d(TAG, "Server reports no preview for file: " + file.getFileName());
@@ -550,7 +570,12 @@ public final class ThumbnailsCacheManager {
                         try (InputStream inputStream = getMethod.getResponseBodyAsStream()) {
                             Bitmap bitmap = BitmapFactory.decodeStream(inputStream);
                             if (bitmap != null) {
-                                thumbnail = ThumbnailUtils.extractThumbnail(bitmap, pxW, pxH, ThumbnailUtils.OPTIONS_RECYCLE_INPUT);
+                                if (isPdf) {
+                                    // Show the top of the first page, where the title is, as Google Drive does.
+                                    thumbnail = BitmapUtils.topCrop(bitmap, pxW, pxH);
+                                } else {
+                                    thumbnail = ThumbnailUtils.extractThumbnail(bitmap, pxW, pxH, ThumbnailUtils.OPTIONS_RECYCLE_INPUT);
+                                }
                                 Log_OC.d(TAG, "Thumbnail downloaded and extracted for file: " + file.getFileName());
                             } else {
                                 Log_OC.w(TAG, "Downloaded thumbnail bitmap is null for file: " + file.getFileName());
@@ -559,6 +584,9 @@ public final class ThumbnailsCacheManager {
                     } else {
                         mClient.exhaustResponse(getMethod.getResponseBodyAsStream());
                         Log_OC.w(TAG, "Failed to download thumbnail, HTTP status: " + status);
+                        if (isPdf && file instanceof OCFile ocFile && !ocFile.isPreviewAvailable()) {
+                            pdfsWithoutServerPreview.add(file.getRemoteId());
+                        }
                     }
 
                     if (thumbnail != null && PNG_MIMETYPE.equalsIgnoreCase(file.getMimeType())) {

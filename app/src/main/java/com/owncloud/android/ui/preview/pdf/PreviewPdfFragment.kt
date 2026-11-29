@@ -37,6 +37,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import kotlin.math.roundToInt
 
 class PreviewPdfFragment : Fragment(R.layout.preview_pdf_fragment) {
     private lateinit var file: OCFile
@@ -57,7 +58,8 @@ class PreviewPdfFragment : Fragment(R.layout.preview_pdf_fragment) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        val recycler = PreviewPdfFragmentBinding.bind(view).pdfRecycler
+        val binding = PreviewPdfFragmentBinding.bind(view)
+        val recycler = binding.pdfRecycler
         val owner = viewLifecycleOwner
         file = requireArguments().getParcelableArgument(ARG_FILE, OCFile::class.java)!!
         recycler.contentDescription = file.fileName
@@ -69,7 +71,7 @@ class PreviewPdfFragment : Fragment(R.layout.preview_pdf_fragment) {
             try {
                 val path = file.storagePath ?: throw IOException("PDF has no local path")
                 PdfPageRenderer.withDocument(path) { renderer ->
-                    displayPages(recycler, renderer, renderer.readPageAspectRatios())
+                    displayPages(recycler, binding.pdfPageScrubber, renderer, renderer.readPageAspectRatios())
                 }
             } catch (e: SecurityException) {
                 Log_OC.e(this@PreviewPdfFragment, "Trying to open a password-protected PDF", e)
@@ -81,24 +83,27 @@ class PreviewPdfFragment : Fragment(R.layout.preview_pdf_fragment) {
         }
     }
 
-    private fun bindReadingGestures(recycler: RecyclerView) {
+    private fun bindReadingGestures(recycler: PdfZoomRecyclerView) {
         val lifecycle = viewLifecycleOwner.lifecycle
-        val taps = GestureDetector(recycler.context, object : GestureDetector.SimpleOnGestureListener() {
-            override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
-                if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && restoreReadingChrome == null) {
-                    recycler.keepReadingPosition { hideReadingChrome() }
+        val taps = GestureDetector(
+            recycler.context,
+            object : GestureDetector.SimpleOnGestureListener() {
+                override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                    if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && restoreReadingChrome == null) {
+                        recycler.keepReadingPosition { hideReadingChrome() }
+                    }
+                    return true
                 }
-                return true
-            }
 
-            override fun onDoubleTapEvent(e: MotionEvent): Boolean {
-                // Moving the toolbar on the second DOWN moves the list under the finger before UP.
-                if (e.actionMasked == MotionEvent.ACTION_UP && restoreReadingChrome != null) {
-                    recycler.keepReadingPosition { showReadingChrome() }
+                override fun onDoubleTapEvent(e: MotionEvent): Boolean {
+                    // Moving the toolbar on the second DOWN moves the list under the finger before UP.
+                    if (e.actionMasked == MotionEvent.ACTION_UP && restoreReadingChrome != null) {
+                        recycler.keepReadingPosition { showReadingChrome() }
+                    }
+                    return true
                 }
-                return true
             }
-        })
+        )
         recycler.addOnItemTouchListener(object : RecyclerView.SimpleOnItemTouchListener() {
             override fun onInterceptTouchEvent(rv: RecyclerView, event: MotionEvent): Boolean {
                 val doubleTap = taps.onTouchEvent(event)
@@ -117,22 +122,28 @@ class PreviewPdfFragment : Fragment(R.layout.preview_pdf_fragment) {
         })
     }
 
-    private inline fun RecyclerView.keepReadingPosition(changeChrome: () -> Unit) {
+    /** Keeps the page in the middle of the screen at the same height on screen while the chrome changes. */
+    private inline fun PdfZoomRecyclerView.keepReadingPosition(changeChrome: () -> Unit) {
         // At the document start, let the first page sit directly below the toolbar.
-        val page = if (canScrollVertically(-1)) findChildViewUnder(width / 2f, height / 2f) else null
+        val page = if (canScrollVertically(-1)) {
+            findChildViewUnder(layoutX(width / 2f), layoutY(height / 2f))
+        } else {
+            null
+        }
         if (page == null) {
             changeChrome()
             return
         }
         val position = getChildAdapterPosition(page)
         val location = IntArray(2)
-        page.getLocationInWindow(location)
-        val pageTop = location[1]
+        getLocationInWindow(location)
+        val pageTop = location[1] + page.top * zoom
         changeChrome()
         doOnPreDraw {
             val anchor = layoutManager?.findViewByPosition(position) ?: return@doOnPreDraw
-            anchor.getLocationInWindow(location)
-            scrollBy(0, location[1] - pageTop)
+            getLocationInWindow(location)
+            val anchorTop = location[1] + anchor.top * zoom
+            scrollBy(0, ((anchorTop - pageTop) / zoom).roundToInt())
         }
     }
 
@@ -169,7 +180,8 @@ class PreviewPdfFragment : Fragment(R.layout.preview_pdf_fragment) {
     }
 
     private suspend fun displayPages(
-        recycler: RecyclerView,
+        recycler: PdfZoomRecyclerView,
+        scrubber: PdfPageScrubber,
         renderer: PdfPageRenderer,
         aspectRatios: DoubleArray
     ): Unit = withContext(Dispatchers.Main.immediate) {
@@ -181,9 +193,13 @@ class PreviewPdfFragment : Fragment(R.layout.preview_pdf_fragment) {
         recycler.itemAnimator = null
         recycler.adapter = adapter
         recycler.addOnLayoutChangeListener(resizeListener)
+        recycler.onZoomSettled = adapter::updateRenderZoom
+        scrubber.attach(recycler, aspectRatios)
         try {
             awaitCancellation()
         } finally {
+            scrubber.detach()
+            recycler.onZoomSettled = null
             recycler.removeOnLayoutChangeListener(resizeListener)
             recycler.adapter = null
         }

@@ -16,6 +16,7 @@ import com.owncloud.android.databinding.PreviewPdfPageItemBinding
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlin.math.ceil
 
 internal class PreviewPdfAdapter(
     private val renderer: PdfPageRenderer,
@@ -23,6 +24,12 @@ internal class PreviewPdfAdapter(
     private val renderScope: CoroutineScope
 ) : RecyclerView.Adapter<PreviewPdfAdapter.ViewHolder>() {
     private var viewportWidth = 0
+
+    /** Resolution multiplier for page bitmaps, so zoomed pages stay sharp. */
+    private var renderZoom = 1f
+
+    private val renderWidth: Int
+        get() = (viewportWidth * renderZoom).toInt()
 
     init {
         stateRestorationPolicy = StateRestorationPolicy.PREVENT_WHEN_EMPTY
@@ -32,14 +39,27 @@ internal class PreviewPdfAdapter(
         var pageIndex = RecyclerView.NO_POSITION
         var pageWidth = 0
         var renderJob: Job? = null
+        private var renderJobWidth = 0
 
-        fun showPage(bitmap: Bitmap) {
+        /** Width the shown bitmap was rendered for, 0 when no page is shown. */
+        var shownWidth = 0
+            private set
+
+        fun showPage(bitmap: Bitmap, renderWidth: Int) {
+            shownWidth = renderWidth
             // Row geometry comes from the PDF metadata; swapping the drawable must not request a layout.
             binding.page.setImageDrawable(object : BitmapDrawable(binding.page.resources, bitmap) {
                 override fun getIntrinsicWidth(): Int = -1
 
                 override fun getIntrinsicHeight(): Int = -1
             })
+        }
+
+        fun isRendering(renderWidth: Int): Boolean = renderJob?.isActive == true && renderJobWidth == renderWidth
+
+        fun startRender(renderWidth: Int, job: Job) {
+            renderJob = job
+            renderJobWidth = renderWidth
         }
 
         fun cancelRender() {
@@ -50,6 +70,7 @@ internal class PreviewPdfAdapter(
         fun unbind() {
             cancelRender()
             pageIndex = RecyclerView.NO_POSITION
+            shownWidth = 0
             if (binding.page.drawable != null) binding.page.setImageDrawable(null)
         }
     }
@@ -72,12 +93,21 @@ internal class PreviewPdfAdapter(
         }
     }
 
+    /** Re-renders the attached pages for [zoom]; the current bitmaps stay up until the new ones are ready. */
+    fun updateRenderZoom(zoom: Float) {
+        // Steps of half a zoom level, so small pinch adjustments don't re-render.
+        val stepped = ceil(zoom * 2f) / 2f
+        if (stepped == renderZoom) return
+        renderZoom = stepped
+        notifyItemRangeChanged(0, itemCount)
+    }
+
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         if (holder.pageIndex != position || holder.pageWidth != viewportWidth) {
             holder.unbind()
             holder.pageIndex = position
             holder.pageWidth = viewportWidth
-            val height = (viewportWidth * aspectRatios[position]).toInt().coerceAtLeast(1)
+            val height = pageHeight(viewportWidth, aspectRatios[position])
             val params = holder.itemView.layoutParams
             if (params.height != height) {
                 params.height = height
@@ -101,23 +131,34 @@ internal class PreviewPdfAdapter(
 
     private fun renderPage(holder: ViewHolder) {
         val index = holder.pageIndex
-        val width = holder.pageWidth
-        if (index == RecyclerView.NO_POSITION || width != viewportWidth ||
-            holder.binding.page.drawable != null || holder.renderJob?.isActive == true
+        val width = renderWidth
+        if (index == RecyclerView.NO_POSITION || holder.pageWidth != viewportWidth ||
+            holder.shownWidth == width || holder.isRendering(width)
         ) {
             return
         }
+        holder.cancelRender()
 
-        val cached = renderer.cachedPage(index, width)
-        if (cached != null) {
-            holder.showPage(cached)
-            return
+        val zoomed = renderZoom > 1f
+        val cached = renderer.cachedPage(index, viewportWidth)
+        if (cached != null && (!zoomed || holder.shownWidth == 0)) {
+            // While zoomed, a cached fit-width page stands in until the sharper one is ready.
+            holder.showPage(cached, viewportWidth)
+            if (!zoomed) return
         }
 
-        val height = holder.itemView.layoutParams.height
-        holder.renderJob = renderScope.launch {
-            val bitmap = renderer.renderPage(index, width, height)
-            if (width == viewportWidth) holder.showPage(bitmap)
-        }
+        val height = pageHeight(width, aspectRatios[index])
+        holder.startRender(
+            width,
+            renderScope.launch {
+                val bitmap = renderer.renderPage(index, width, height, zoomed)
+                if (width == renderWidth) holder.showPage(bitmap, width)
+            }
+        )
+    }
+
+    companion object {
+        /** Height of a page shown at [width]; the list's scroll geometry depends on it matching the rows. */
+        fun pageHeight(width: Int, aspectRatio: Double): Int = (width * aspectRatio).toInt().coerceAtLeast(1)
     }
 }

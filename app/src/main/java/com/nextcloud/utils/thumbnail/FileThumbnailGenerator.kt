@@ -111,6 +111,15 @@ class FileThumbnailGenerator @Inject constructor(
         } else {
             BitmapUtils.setRoundedBitmapAccordingToListType(arguments.isGrid, bitmap, view)
         }
+        view.fillGridCellWithPdfPage(file, arguments)
+    }
+
+    /**
+     * The grid pads non-media cells so type icons look small; a PDF's page preview fills its cell like a photo.
+     * The list delegate restores the padding on the next bind.
+     */
+    private fun ImageView.fillGridCellWithPdfPage(file: OCFile, arguments: ThumbnailArguments) {
+        if (arguments.isGrid && MimeTypeUtil.isPDF(file)) setPadding(0, 0, 0, 0)
     }
 
     fun setOfflineOperationThumbnail(file: OCFile, view: ImageView) {
@@ -194,7 +203,10 @@ class FileThumbnailGenerator @Inject constructor(
                 arguments.hideVideoOverlay
             ).apply {
                 setListener(object : ThumbnailGenerationTask.Listener {
-                    override fun onSuccess() = view.stopShimmer(arguments.shimmer)
+                    override fun onSuccess() {
+                        view.stopShimmer(arguments.shimmer)
+                        if (view.tag == tag) view.fillGridCellWithPdfPage(file, arguments)
+                    }
 
                     override fun onError() {
                         view.stopShimmer(arguments.shimmer)

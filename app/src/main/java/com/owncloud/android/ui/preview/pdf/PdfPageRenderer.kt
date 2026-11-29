@@ -8,10 +8,12 @@ package com.owncloud.android.ui.preview.pdf
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import android.util.LruCache
 import androidx.core.graphics.createBitmap
+import com.owncloud.android.lib.common.utils.Log_OC
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -42,12 +44,16 @@ internal class PdfPageRenderer private constructor(private val renderer: PdfRend
 
     fun cachedPage(index: Int, width: Int): Bitmap? = cache[cacheKey(index, width)]
 
-    suspend fun renderPage(index: Int, width: Int, height: Int): Bitmap = withContext(dispatcher) {
+    /**
+     * Renders page [index] for a [width]×[height] box. A [zoomed] render may use more pixels and is not cached:
+     * it would evict the whole fit-width cache.
+     */
+    suspend fun renderPage(index: Int, width: Int, height: Int, zoomed: Boolean): Bitmap = withContext(dispatcher) {
         val key = cacheKey(index, width)
-        cache[key]?.let { return@withContext it }
+        if (!zoomed) cache[key]?.let { return@withContext it }
         val bitmap = withPage(index) { page ->
             ensureActive()
-            val scale = rasterScale(width, height)
+            val scale = rasterScale(width, height, if (zoomed) MAX_ZOOMED_BITMAP_PIXELS else MAX_BITMAP_PIXELS)
             val rasterWidth = (width * scale).toInt().coerceAtLeast(1)
             val rasterHeight = (height * scale).toInt().coerceAtLeast(1)
             createBitmap(rasterWidth, rasterHeight).apply {
@@ -56,7 +62,7 @@ internal class PdfPageRenderer private constructor(private val renderer: PdfRend
                 page.render(this, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
             }
         }
-        cache.put(key, bitmap)
+        if (!zoomed) cache.put(key, bitmap)
         bitmap
     }
 
@@ -79,6 +85,9 @@ internal class PdfPageRenderer private constructor(private val renderer: PdfRend
         private const val MAX_BITMAP_EDGE = 4096
         private const val MAX_BITMAP_PIXELS = 4 * 1024 * 1024
 
+        // A zoomed page fills about one screen, so it may use twice the pixels; above that it is scaled up.
+        private const val MAX_ZOOMED_BITMAP_PIXELS = 8 * 1024 * 1024
+
         // PdfRenderer allows only one open page at a time.
         private val dispatcher = Dispatchers.IO.limitedParallelism(1)
 
@@ -89,12 +98,40 @@ internal class PdfPageRenderer private constructor(private val renderer: PdfRend
 
         private fun cacheKey(index: Int, width: Int): Long = (width.toLong() shl Int.SIZE_BITS) or index.toLong()
 
-        private fun rasterScale(width: Int, height: Int): Double {
+        private fun rasterScale(width: Int, height: Int, maxPixels: Int): Double {
             val edge = maxOf(width, height)
             val pixels = width.toLong() * height
             val edgeScale = if (edge > MAX_BITMAP_EDGE) MAX_BITMAP_EDGE.toDouble() / edge else 1.0
-            val pixelScale = if (pixels > MAX_BITMAP_PIXELS) sqrt(MAX_BITMAP_PIXELS.toDouble() / pixels) else 1.0
+            val pixelScale = if (pixels > maxPixels) sqrt(maxPixels.toDouble() / pixels) else 1.0
             return minOf(edgeScale, pixelScale)
+        }
+
+        /**
+         * Renders the top of page 1 into a [width]×[height] bitmap for a file-list thumbnail: the page is scaled
+         * to cover the box and keeps its top edge, like [com.owncloud.android.utils.BitmapUtils.topCrop].
+         * Returns null if the PDF can't be read, for example because it is password-protected.
+         */
+        @JvmStatic
+        @Suppress("TooGenericExceptionCaught")
+        fun renderFirstPageThumbnail(path: String, width: Int, height: Int): Bitmap? = try {
+            open(path).use { document ->
+                if (document.renderer.pageCount == 0) return@use null
+                document.withPage(0) { page ->
+                    if (page.width <= 0 || page.height <= 0) return@withPage null
+                    val scale = maxOf(width.toFloat() / page.width, height.toFloat() / page.height)
+                    val matrix = Matrix().apply {
+                        setScale(scale, scale)
+                        postTranslate((width - page.width * scale) / 2, 0f)
+                    }
+                    createBitmap(width, height).apply {
+                        eraseColor(Color.WHITE)
+                        page.render(this, null, matrix, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Log_OC.w(PdfPageRenderer::class.java.simpleName, "No local PDF thumbnail for $path: $e")
+            null
         }
 
         @Suppress("TooGenericExceptionCaught")

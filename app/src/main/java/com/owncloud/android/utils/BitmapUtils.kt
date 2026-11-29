@@ -184,6 +184,33 @@ object BitmapUtils {
         }
     }
 
+    /**
+     * Scales [source] to cover [width]×[height] and keeps its top edge, so a document page shows its heading.
+     * Transparent areas become white. Recycles [source].
+     */
+    @JvmStatic
+    fun topCrop(source: Bitmap, width: Int, height: Int): Bitmap {
+        // a software Canvas cannot draw HARDWARE bitmaps, every other config can be drawn directly
+        val drawableSource = if (source.config == Bitmap.Config.HARDWARE) {
+            source.copy(Bitmap.Config.ARGB_8888, false)
+        } else {
+            source
+        }
+
+        val scale = max(width.toFloat() / source.width, height.toFloat() / source.height)
+        val scaledWidth = scale * source.width
+        val left = (width - scaledWidth) / 2
+        val targetRect = RectF(left, 0f, left + scaledWidth, scale * source.height)
+
+        return createBitmap(width, height).applyCanvas {
+            drawColor(android.graphics.Color.WHITE)
+            drawBitmap(drawableSource, null, targetRect, Paint(Paint.FILTER_BITMAP_FLAG))
+        }.also {
+            if (drawableSource !== source) drawableSource.recycle()
+            source.recycle()
+        }
+    }
+
     private fun readExifOrientation(storagePath: String): Int = try {
         ExifInterface(storagePath).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
     } catch (e: Exception) {

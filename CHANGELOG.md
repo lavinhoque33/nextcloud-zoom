@@ -1,3 +1,9 @@
+## 35.1.0-zoom.10
+
+- PDF thumbnails show the top of the first page, like Google Drive. In grid view the page fills its cell.
+- The PDF reader has a page slider: scroll to show a handle and a "page / total" label, then drag the handle to jump through the document.
+- Pinch to zoom PDF pages up to 4×. Zoomed pages are re-rendered at a higher resolution and can be panned in any direction.
+
 ## 35.1.0-zoom.9
 
 - DeviantArt titles with brackets, quotes or dashes (`[OPEN] ADOPT AUCTION — Comet "Aphel"`) are named correctly instead of keeping the timestamp.
