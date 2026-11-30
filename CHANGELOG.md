@@ -1,3 +1,7 @@
+## 35.1.0-zoom.11
+
+- Opening a PDF that isn't on the phone no longer keeps a permanent copy in the app's storage folder. The reader downloads a temporary copy, shows the progress, and deletes the copy when you leave it. Downloaded and available-offline PDFs still open from the phone.
+
 ## 35.1.0-zoom.10
 
 - PDF thumbnails show the top of the first page, like Google Drive. In grid view the page fills its cell.

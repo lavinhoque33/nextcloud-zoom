@@ -810,7 +810,12 @@ open class OCFileListFragment :
 
         val fileDisplayActivity = containerActivity as? FileDisplayActivity
         if (fileDisplayActivity != null && MimeTypeUtil.isPDF(file)) {
-            fileDisplayActivity.startDownloadForPreview(file, currentFile)
+            // The reader downloads a temporary copy itself; encrypted files need the decrypting download.
+            if (file.isEncrypted) {
+                fileDisplayActivity.startDownloadForPreview(file, currentFile)
+            } else {
+                fileDisplayActivity.startPdfPreview(file)
+            }
             return
         }
         val webViewAvailable = context.isWebViewAvailable()

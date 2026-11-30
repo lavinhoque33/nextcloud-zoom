@@ -25,4 +25,15 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:importantForAccessibility="no" />
+
+    <com.google.android.material.progressindicator.LinearProgressIndicator
+        android:id="@+id/pdf_download_progress"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:layout_marginHorizontal="@dimen/standard_double_margin"
+        android:contentDescription="@string/downloader_download_in_progress_ticker"
+        android:visibility="gone"
+        app:indicatorColor="?attr/colorPrimary"
+        app:trackColor="?attr/colorSurfaceContainerHighest" />
 </FrameLayout>

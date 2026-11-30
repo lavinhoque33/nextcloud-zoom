@@ -20,6 +20,7 @@ import androidx.core.view.doOnAttach
 import androidx.core.view.doOnPreDraw
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
+import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.withResumed
@@ -31,9 +32,12 @@ import com.owncloud.android.R
 import com.owncloud.android.databinding.PreviewPdfFragmentBinding
 import com.owncloud.android.datamodel.OCFile
 import com.owncloud.android.lib.common.utils.Log_OC
+import com.owncloud.android.ui.activity.BaseActivity
 import com.owncloud.android.ui.activity.FileDisplayActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -42,6 +46,7 @@ import kotlin.math.roundToInt
 class PreviewPdfFragment : Fragment(R.layout.preview_pdf_fragment) {
     private lateinit var file: OCFile
     private var restoreReadingChrome: (() -> Unit)? = null
+    private val readingCopy: PdfReadingCopyViewModel by viewModels()
 
     companion object {
         private const val ARG_FILE = "FILE"
@@ -68,8 +73,9 @@ class PreviewPdfFragment : Fragment(R.layout.preview_pdf_fragment) {
             recycler.doOnAttach { hideReadingChrome() }
         }
         owner.lifecycleScope.launch {
+            val path = if (file.isDown) file.storagePath else readingCopyPath(binding)
+            path ?: return@launch
             try {
-                val path = file.storagePath ?: throw IOException("PDF has no local path")
                 PdfPageRenderer.withDocument(path) { renderer ->
                     displayPages(recycler, binding.pdfPageScrubber, renderer, renderer.readPageAspectRatios())
                 }
@@ -79,6 +85,37 @@ class PreviewPdfFragment : Fragment(R.layout.preview_pdf_fragment) {
             } catch (e: IOException) {
                 Log_OC.e(this@PreviewPdfFragment, "Unable to read PDF", e)
                 owner.lifecycle.withResumed { closeWithError(R.string.pdf_unreadable) }
+            }
+        }
+    }
+
+    /**
+     * Downloads a PDF that is not on the device into a temporary copy, showing the progress. Returns the copy's path,
+     * or null after closing the reader when the download failed.
+     */
+    private suspend fun readingCopyPath(binding: PreviewPdfFragmentBinding): String? {
+        val progress = binding.pdfDownloadProgress
+        val user = (activity as? BaseActivity)?.user?.orElse(null)
+        if (user == null) {
+            viewLifecycleOwner.lifecycle.withResumed { closeWithError(R.string.pdf_download_failed) }
+            return null
+        }
+        readingCopy.load(user, file)
+        progress.isIndeterminate = file.fileLength <= 0
+        val state = readingCopy.state
+            .onEach { state ->
+                progress.isVisible = state is PdfReadingCopyViewModel.State.Downloading
+                (state as? PdfReadingCopyViewModel.State.Downloading)?.percent?.let {
+                    progress.setProgressCompat(it, true)
+                }
+            }
+            .first { it !is PdfReadingCopyViewModel.State.Downloading }
+        return when (state) {
+            is PdfReadingCopyViewModel.State.Ready -> state.path
+
+            else -> {
+                viewLifecycleOwner.lifecycle.withResumed { closeWithError(R.string.pdf_download_failed) }
+                null
             }
         }
     }

@@ -30,9 +30,14 @@ Files: `app/src/zoom/`, the `zoom` flavor in `app/build.gradle.kts`, `DetailZoom
 
 ## Reading PDFs
 
-Tap a PDF to open it in Nextcloud Zoom. Remote PDFs download before opening; downloaded PDFs can be read offline.
+Tap a PDF to open it in Nextcloud Zoom. A PDF that isn't on the phone is downloaded to a temporary copy, with a
+progress bar, and the copy is deleted when you leave the reader, so it doesn't fill the app's storage folder and the
+file stays "not downloaded". Opening it again downloads it again. To read a PDF offline, download it or mark it
+available offline first; downloaded PDFs open from the phone without a new download. Encrypted (end-to-end) PDFs are
+still downloaded normally before opening.
 Scroll to read. Tapping a page leaves you in the document at the same position. Each page fits the reader width
-independently, even when a document mixes page sizes. To use another reader, choose **Open with** on the downloaded file.
+independently, even when a document mixes page sizes. To use another reader, choose **Open with** in the file's menu;
+that keeps a downloaded copy.
 Tap once or scroll to hide the filename and Android's system bars. Double-tap the page to bring them back.
 You can also swipe from the screen edge for system navigation. Back restores the file list's toolbar and bottom tabs.
 
