@@ -1,3 +1,7 @@
+## 35.1.0-zoom.12
+
+- PDFs read without downloading them stay in the app's cache, so reopening one, even offline, needs no new download. The cache keeps the latest version of each PDF, holds up to 1 GB, and deletes the PDFs read longest ago first.
+
 ## 35.1.0-zoom.11
 
 - Opening a PDF that isn't on the phone no longer keeps a permanent copy in the app's storage folder. The reader downloads a temporary copy, shows the progress, and deletes the copy when you leave it. Downloaded and available-offline PDFs still open from the phone.

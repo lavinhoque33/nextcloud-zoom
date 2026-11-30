@@ -90,8 +90,9 @@ class PreviewPdfFragment : Fragment(R.layout.preview_pdf_fragment) {
     }
 
     /**
-     * Downloads a PDF that is not on the device into a temporary copy, showing the progress. Returns the copy's path,
-     * or null after closing the reader when the download failed.
+     * Opens a PDF that is not on the device from the reading cache, downloading it first with a progress bar when the
+     * cache has no copy of its current version. Returns the copy's path, or null after closing the reader when the
+     * download failed.
      */
     private suspend fun readingCopyPath(binding: PreviewPdfFragmentBinding): String? {
         val progress = binding.pdfDownloadProgress
@@ -109,7 +110,7 @@ class PreviewPdfFragment : Fragment(R.layout.preview_pdf_fragment) {
                     progress.setProgressCompat(it, true)
                 }
             }
-            .first { it !is PdfReadingCopyViewModel.State.Downloading }
+            .first { it is PdfReadingCopyViewModel.State.Ready || it is PdfReadingCopyViewModel.State.Failed }
         return when (state) {
             is PdfReadingCopyViewModel.State.Ready -> state.path
 

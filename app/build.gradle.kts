@@ -185,8 +185,8 @@ android {
             register("zoom") {
                 applicationId = "com.nextcloud.client.zoom"
                 dimension = "default"
-                versionCode = 350010100
-                versionNameSuffix = "-zoom.11"
+                versionCode = 350010101
+                versionNameSuffix = "-zoom.12"
             }
         }
     }
