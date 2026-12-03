@@ -363,6 +363,18 @@
     <string name="common_switch_to_account">Switch to account</string>
     <string name="sync_all_action_dialog_title">Sync entire folder?</string>
     <string name="sync_all_action_dialog_description">All contained files and folders will be downloaded. This may require a significant amount of storage and take some time depending on your connection.</string>
+    <string name="refresh_thumbnails">Refresh thumbnails</string>
+    <string name="refresh_thumbnails_dialog_title">Refresh thumbnails?</string>
+    <string name="refresh_thumbnails_dialog_description">The server rescans “%1$s” and its subfolders and makes new thumbnails for all files in them.</string>
+    <string name="refresh_thumbnails_running">Refreshing thumbnails…</string>
+    <plurals name="refresh_thumbnails_done">
+        <item quantity="one">Refreshed the thumbnails of %d file</item>
+        <item quantity="other">Refreshed the thumbnails of %d files</item>
+    </plurals>
+    <string name="refresh_thumbnails_busy">The server is already scanning these files. Try again in a minute.</string>
+    <string name="refresh_thumbnails_not_found">“%1$s” is no longer on the server.</string>
+    <string name="refresh_thumbnails_unsupported">This server can\'t refresh thumbnails. It needs the Preview Refresh server app.</string>
+    <string name="refresh_thumbnails_failed">Couldn\'t refresh thumbnails.</string>
     <string name="sync_fail_ticker">Sync failed</string>
     <string name="sync_fail_ticker_unauthorized">Sync failed, log in again</string>
     <string name="sync_fail_content">Could not sync %1$s</string>

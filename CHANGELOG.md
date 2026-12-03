@@ -1,3 +1,7 @@
+## 35.1.0-zoom.14
+
+- **Refresh thumbnails** in a folder's menu makes new thumbnails for every file in the folder and its subfolders, for files changed outside Nextcloud. It needs the Preview Refresh server app in `server/previewrefresh/`, which also adds a nightly `occ previewrefresh:refresh` cleanup of outdated thumbnails.
+
 ## 35.1.0-zoom.13
 
 - Grid view shows file names on two lines across the whole cell, cut off at the end instead of the middle. The ⋮ button moved to the top-right corner of the thumbnail, and PDF names leave out `.pdf`. The list view and file details are unchanged.

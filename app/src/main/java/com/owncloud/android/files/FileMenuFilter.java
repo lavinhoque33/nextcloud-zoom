@@ -162,6 +162,7 @@ public class FileMenuFilter {
         filterOpenInWebEditor(toHide);
         filterCancelSync(toHide, synchronizing);
         filterSync(toHide, synchronizing);
+        filterRefreshThumbnails(toHide);
         filterShareFile(toHide, capability);
         filterSendFiles(toHide, inSingleFileFragment);
         filterDetails(toHide);
@@ -286,6 +287,13 @@ public class FileMenuFilter {
     private void filterPinToHome(List<Integer> toHide) {
         if (!isSingleSelection() || !ShortcutManagerCompat.isRequestPinShortcutSupported(context)) {
             toHide.add(R.id.action_pin_to_homescreen);
+        }
+    }
+
+    private void filterRefreshThumbnails(List<Integer> toHide) {
+        OCFile file = files.iterator().next();
+        if (!isSingleSelection() || !file.isFolder() || file.isEncrypted() || file.isOfflineOperation()) {
+            toHide.add(R.id.action_refresh_thumbnails);
         }
     }
 

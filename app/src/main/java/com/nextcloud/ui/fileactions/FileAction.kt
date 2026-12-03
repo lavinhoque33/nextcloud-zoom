@@ -43,6 +43,7 @@ enum class FileAction(
     DOWNLOAD_FILE(R.id.action_download_file, R.string.filedetails_download, R.drawable.ic_cloud_download),
     SYNC_FOLDER(R.id.action_sync_file, R.string.filedetails_sync_file, R.drawable.ic_sync),
     SYNC_ALL_FOLDERS(R.id.action_sync_all_files, R.string.filedetails_sync_all_files, R.drawable.ic_sync_all),
+    REFRESH_THUMBNAILS(R.id.action_refresh_thumbnails, R.string.refresh_thumbnails, R.drawable.ic_image_outline),
     CANCEL_SYNC(R.id.action_cancel_sync, R.string.common_cancel_sync, R.drawable.ic_sync_off),
 
     // File sharing
@@ -106,6 +107,7 @@ enum class FileAction(
 
             if (files.size == 1 && files.first().isFolder && !files.first().isEncrypted) {
                 result.add(SYNC_ALL_FOLDERS)
+                result.add(REFRESH_THUMBNAILS)
             }
 
             result.addAll(
@@ -187,6 +189,7 @@ enum class FileAction(
                         R.id.action_move_or_copy,
                         R.id.action_sync_file,
                         R.id.action_sync_all_files,
+                        R.id.action_refresh_thumbnails,
                         R.id.action_encrypted,
                         R.id.action_unset_encrypted,
                         R.id.action_edit,
@@ -222,6 +225,7 @@ enum class FileAction(
                 R.id.action_unset_favorite,
                 R.id.action_see_details,
                 R.id.action_sync_file,
+                R.id.action_refresh_thumbnails,
                 R.id.action_encrypted
             )
 

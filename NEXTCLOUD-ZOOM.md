@@ -59,6 +59,28 @@ Names wrap at spaces and after `-`, `_` and `.`, so `MikaylaTG-Some Low Level Du
 The ⋮ button sits on the top-right corner of the thumbnail instead of next to the name, and PDF names leave
 out `.pdf` because the thumbnail already shows the page. The list view and file details show full names.
 
+## Refreshing thumbnails
+
+A file changed on the server's disk (by a cloud sync, SFTP or SMB) keeps the thumbnail of its old version:
+Nextcloud only deletes thumbnails when a file is written through Nextcloud. **Refresh thumbnails** in a folder's
+⋮ menu, or in the menu of the folder you are in, asks the server to rescan that folder and its subfolders and to
+delete all their thumbnails. The phone then drops its own copies, so every thumbnail is made again from the
+current file. It isn't offered for the top folder or for end-to-end encrypted folders.
+
+The action needs the **Preview Refresh** server app from `server/previewrefresh/` (Nextcloud 35). Install it as
+the web server user and enable it:
+
+```sh
+cp -r server/previewrefresh <nextcloud>/apps/   # or custom_apps/
+occ app:enable previewrefresh
+```
+
+The app also adds `occ previewrefresh:refresh`, which rescans all users' files and deletes only thumbnails made
+from an older version of their file; run it nightly. Pass a path (`alice/files/Photos`) to limit it to one folder,
+`--force` to delete all thumbnails there, and `--skip-scan` to skip the rescan. The app declares
+`max-version="35"` because it uses Nextcloud's internal scanner and preview classes; after a major server upgrade
+Nextcloud disables it until those are checked and the limit is raised.
+
 ## Naming DeviantArt shares
 
 Chrome shares an image as a temporary file named after the current time (`17954983418615250855942575203020.jpeg`)

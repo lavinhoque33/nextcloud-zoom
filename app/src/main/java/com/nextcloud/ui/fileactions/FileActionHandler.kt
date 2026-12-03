@@ -6,10 +6,15 @@
  */
 package com.nextcloud.ui.fileactions
 
+import android.content.Context
+import android.view.View
 import androidx.annotation.IdRes
+import androidx.lifecycle.lifecycleScope
+import com.google.android.material.snackbar.Snackbar
 import com.nextcloud.client.account.UserAccountManager
 import com.nextcloud.client.editimage.EditImageActivity
 import com.nextcloud.client.jobs.BackgroundJobManager
+import com.nextcloud.client.network.ClientFactory
 import com.nextcloud.utils.EditorUtils
 import com.nextcloud.utils.ShortcutUtil
 import com.nextcloud.utils.SnackbarUtil
@@ -17,6 +22,10 @@ import com.nextcloud.utils.extensions.handle
 import com.owncloud.android.R
 import com.owncloud.android.datamodel.OCFile
 import com.owncloud.android.datamodel.SyncedFolderProvider
+import com.owncloud.android.datamodel.ThumbnailsCacheManager
+import com.owncloud.android.lib.common.utils.Log_OC
+import com.owncloud.android.operations.RefreshThumbnailsRequest
+import com.owncloud.android.operations.ThumbnailRefreshOutcome
 import com.owncloud.android.ui.activity.TextEditorWebView
 import com.owncloud.android.ui.dialog.ConfirmationDialogFragment
 import com.owncloud.android.ui.dialog.RemoveFilesDialogFragment
@@ -26,11 +35,15 @@ import com.owncloud.android.ui.fragment.FileDetailFragment
 import com.owncloud.android.ui.helpers.FileOperationsHelper
 import com.owncloud.android.utils.FileStorageUtils
 import com.owncloud.android.utils.theme.ViewThemeUtils
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 class FileActionHandler @Inject constructor(
     private val backgroundJobManager: BackgroundJobManager,
     private val accountManager: UserAccountManager,
+    private val clientFactory: ClientFactory,
     private val editorUtils: EditorUtils,
     private val shortcutUtil: ShortcutUtil,
     private val syncedFolderProvider: SyncedFolderProvider,
@@ -62,6 +75,8 @@ class FileActionHandler @Inject constructor(
             R.id.action_download_file, R.id.action_sync_file -> sync(file, host)
 
             R.id.action_sync_all_files -> syncFolder(file, host)
+
+            R.id.action_refresh_thumbnails -> refreshThumbnails(file, host)
 
             R.id.action_pin_to_homescreen ->
                 shortcutUtil.addShortcutToHomescreen(file, viewThemeUtils, accountManager.user, syncedFolderProvider)
@@ -159,7 +174,78 @@ class FileActionHandler @Inject constructor(
         }
     }
 
+    private fun refreshThumbnails(folder: OCFile, host: FileActionHost) {
+        ConfirmationDialogFragment.newInstance(
+            R.string.refresh_thumbnails_dialog_description,
+            arrayOf(folder.fileName),
+            R.string.refresh_thumbnails_dialog_title,
+            R.drawable.ic_image_outline,
+            R.string.common_ok,
+            R.string.common_cancel,
+            NO_NEUTRAL_BUTTON
+        ).run {
+            setOnConfirmationListener(object : ConfirmationDialogFragment.ConfirmationDialogFragmentListener {
+                override fun onConfirmation(callerTag: String?) = startThumbnailRefresh(folder, host)
+                override fun onNeutral(callerTag: String?) = Unit
+                override fun onCancel(callerTag: String?) = Unit
+            })
+            show(host.fragmentManager, ConfirmationDialogFragment.FTAG_CONFIRMATION)
+        }
+    }
+
+    private fun startThumbnailRefresh(folder: OCFile, host: FileActionHost) {
+        val activity = host.fileActivity ?: return
+        val user = accountManager.user
+        val progress = SnackbarUtil.create(
+            activity.findViewById<View>(android.R.id.content),
+            R.string.refresh_thumbnails_running,
+            Snackbar.LENGTH_INDEFINITE
+        )?.also { it.show() }
+
+        activity.lifecycleScope.launch {
+            val outcome = withContext(Dispatchers.IO) {
+                val outcome = try {
+                    RefreshThumbnailsRequest.execute(clientFactory.create(user), folder.remotePath)
+                } catch (e: ClientFactory.CreationException) {
+                    Log_OC.e(TAG, "No client for ${user.accountName}", e)
+                    ThumbnailRefreshOutcome.Failed
+                }
+                if (outcome is ThumbnailRefreshOutcome.Refreshed) {
+                    // The phone keeps its own copies of the thumbnails; without them it downloads the new ones.
+                    activity.storageManager.getAllFilesRecursivelyInsideFolder(folder)
+                        .forEach(ThumbnailsCacheManager::removeFromCache)
+                }
+                outcome
+            }
+
+            progress?.dismiss()
+            SnackbarUtil.show(activity, thumbnailRefreshMessage(activity, outcome, folder))
+            if (outcome is ThumbnailRefreshOutcome.Refreshed) {
+                host.fda?.updateListOfFilesFragment()
+                host.fda?.startSyncFolderOperation(host.parentFolder ?: folder, ignoreETag = true)
+            }
+        }
+    }
+
+    private fun thumbnailRefreshMessage(context: Context, outcome: ThumbnailRefreshOutcome, folder: OCFile): String =
+        when (outcome) {
+            is ThumbnailRefreshOutcome.Refreshed ->
+                context.resources.getQuantityString(R.plurals.refresh_thumbnails_done, outcome.files, outcome.files)
+
+            ThumbnailRefreshOutcome.Busy -> context.getString(R.string.refresh_thumbnails_busy)
+
+            ThumbnailRefreshOutcome.NotFound -> context.getString(
+                R.string.refresh_thumbnails_not_found,
+                folder.fileName
+            )
+
+            ThumbnailRefreshOutcome.Unsupported -> context.getString(R.string.refresh_thumbnails_unsupported)
+
+            ThumbnailRefreshOutcome.Failed -> context.getString(R.string.refresh_thumbnails_failed)
+        }
+
     companion object {
+        private val TAG = FileActionHandler::class.java.simpleName
         private const val NO_NEUTRAL_BUTTON = -1
     }
 }

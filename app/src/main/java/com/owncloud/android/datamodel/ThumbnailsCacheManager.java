@@ -202,6 +202,10 @@ public final class ThumbnailsCacheManager {
             return;
         }
 
+        if (file.getRemoteId() != null) {
+            pdfsWithoutServerPreview.remove(file.getRemoteId());
+        }
+
         List<String> keys = FileExtensionsKt.getThumbnailKeys(file);
 
         synchronized (mThumbnailsDiskCacheLock) {

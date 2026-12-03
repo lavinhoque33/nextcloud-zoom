@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<!--
+  - SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+  - SPDX-License-Identifier: AGPL-3.0-or-later
+-->
+<info xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
+    <id>previewrefresh</id>
+    <name>Preview Refresh</name>
+    <summary>Redo the thumbnails of files changed outside Nextcloud</summary>
+    <description><![CDATA[Nextcloud deletes a file's thumbnails only when the file is written through Nextcloud. A file changed on the server's disk (cloud sync, SFTP, SMB) is noticed by a rescan, but its old thumbnails keep being shown.
+
+`occ previewrefresh:refresh` rescans all files and deletes every thumbnail made from an older version of its file. Nextcloud Zoom's "Refresh thumbnails" folder action calls the OCS endpoint `POST /ocs/v2.php/apps/previewrefresh/api/v1/refresh` to rescan one folder and redo all thumbnails in it.]]></description>
+    <version>1.0.0</version>
+    <licence>agpl</licence>
+    <author>Iram Tazim Hoque</author>
+    <namespace>PreviewRefresh</namespace>
+    <category>files</category>
+    <bugs>https://github.com/lavinhoque33/nextcloud-zoom/issues</bugs>
+    <dependencies>
+        <!-- Uses Nextcloud's internal scanner and preview classes; check them before raising max-version. -->
+        <nextcloud min-version="35" max-version="35"/>
+    </dependencies>
+    <commands>
+        <command>OCA\PreviewRefresh\Command\Refresh</command>
+    </commands>
+</info>
