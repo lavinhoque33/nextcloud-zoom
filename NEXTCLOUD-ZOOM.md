@@ -52,6 +52,13 @@ PDF thumbnails in the file list show the top of the first page. Downloaded PDFs 
 other PDFs use the server's preview, which needs `OC\Preview\PDF` in the server's `enabledPreviewProviders`
 (plus Imagick and Ghostscript). In grid view a PDF's page fills its cell.
 
+## Names in grid view
+
+Grid view shows file names on two lines across the whole cell, cut off at the end when they are longer.
+Names wrap at spaces and after `-`, `_` and `.`, so `MikaylaTG-Some Low Level Dungeon` breaks after the dash.
+The ⋮ button sits on the top-right corner of the thumbnail instead of next to the name, and PDF names leave
+out `.pdf` because the thumbnail already shows the page. The list view and file details show full names.
+
 ## Naming DeviantArt shares
 
 Chrome shares an image as a temporary file named after the current time (`17954983418615250855942575203020.jpeg`)

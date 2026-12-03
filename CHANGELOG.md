@@ -1,3 +1,7 @@
+## 35.1.0-zoom.13
+
+- Grid view shows file names on two lines across the whole cell, cut off at the end instead of the middle. The ⋮ button moved to the top-right corner of the thumbnail, and PDF names leave out `.pdf`. The list view and file details are unchanged.
+
 ## 35.1.0-zoom.12
 
 - PDFs read without downloading them stay in the app's cache, so reopening one, even offline, needs no new download. The cache keeps the latest version of each PDF, holds up to 1 GB, and deletes the PDFs read longest ago first.

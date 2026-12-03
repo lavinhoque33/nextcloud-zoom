@@ -159,7 +159,6 @@
         <LinearLayout
             android:layout_width="0dp"
             android:layout_weight="1"
-            android:layout_marginStart="@dimen/iconized_single_line_item_icon_size"
             android:layout_gravity="center"
             android:gravity="center"
             android:layout_height="match_parent">
@@ -186,52 +185,46 @@
                 android:textSize="@dimen/grid_item_text_size" />
 
         </LinearLayout>
-
-        <ImageButton
-            android:id="@+id/bidi_more"
-            android:layout_width="@dimen/iconized_single_line_item_icon_size"
-            android:layout_height="match_parent"
-            android:background="@color/transparent"
-            android:contentDescription="@string/overflow_menu"
-            android:translationZ="2dp"
-            app:srcCompat="@drawable/ic_dots_vertical"
-            tools:ignore="TouchTargetSizeCheck" />
     </LinearLayout>
 
 
+    <!-- Two lines over the full cell width; the overflow menu sits on the thumbnail instead.
+         Greedy breaking fills the first line; hyphenation stays off so no hyphens are added to names. -->
     <TextView
         android:id="@+id/Filename"
         android:layout_width="0dp"
-        android:layout_height="@dimen/grid_bottom_view_height"
+        android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/standard_quarter_margin"
-        android:layout_gravity="center"
-        android:ellipsize="middle"
-        android:gravity="center"
-        android:singleLine="true"
+        android:breakStrategy="simple"
+        android:ellipsize="end"
+        android:hyphenationFrequency="none"
+        android:gravity="center_horizontal"
+        android:maxLines="2"
+        android:minLines="2"
         android:text="@string/placeholder_filename"
         android:textSize="@dimen/grid_item_text_size"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintHorizontal_bias="0.5"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/thumbnail"
-        app:layout_constraintWidth_percent="0.75"
         tools:visibility="visible" />
 
     <ImageButton
         android:id="@+id/more"
-        android:layout_width="24dp"
-        android:layout_height="@dimen/grid_bottom_view_height"
-        android:layout_marginTop="@dimen/standard_quarter_margin"
-        android:layout_gravity="center"
-        android:background="@color/transparent"
+        android:layout_width="@dimen/grid_more_size"
+        android:layout_height="@dimen/grid_more_size"
+        android:layout_marginTop="@dimen/grid_checkbox_margin"
+        android:layout_marginEnd="@dimen/grid_checkbox_margin"
+        android:alpha="0.9"
+        android:background="@drawable/rounded_rect"
+        android:backgroundTint="@color/grid_file_features_background_color"
         android:contentDescription="@string/overflow_menu"
-        android:translationZ="2dp"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toEndOf="@id/Filename"
-        app:layout_constraintTop_toBottomOf="@id/thumbnail"
+        android:padding="@dimen/standard_quarter_padding"
+        android:translationZ="4dp"
+        app:layout_constraintEnd_toEndOf="@id/thumbnail"
+        app:layout_constraintTop_toTopOf="@id/thumbnail"
         app:srcCompat="@drawable/ic_dots_vertical"
+        app:tint="@color/grid_file_features_icon_color"
         tools:ignore="TouchTargetSizeCheck"
         tools:visibility="visible" />
 

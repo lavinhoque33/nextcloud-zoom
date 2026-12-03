@@ -56,14 +56,15 @@ internal class OCFileListItemBinder(
     }
 
     fun bindFilename(holder: ListGridItemViewHolder, file: OCFile, filename: String?) {
-        val hasBidiControlCharacters = FileStorageUtils.containsBidiControlCharacters(filename)
+        val shownName = if (holder is OCFileListGridItemViewHolder) gridFilename(filename, file.isFolder) else filename
+        val hasBidiControlCharacters = FileStorageUtils.containsBidiControlCharacters(shownName)
         holder.fileName.setVisibleIf(!hasBidiControlCharacters)
         holder.bidiFilenameContainer.setVisibleIf(hasBidiControlCharacters)
 
         if (hasBidiControlCharacters) {
-            bindBidiFilename(holder, file, filename)
+            bindBidiFilename(holder, file, shownName)
         } else {
-            bindPlainFilename(holder, filename)
+            bindPlainFilename(holder, shownName)
         }
 
         holder.playerProgressIndicator?.setFile(file)
@@ -85,10 +86,11 @@ internal class OCFileListItemBinder(
 
     // region Private methods
     private fun bindPlainFilename(holder: ListGridItemViewHolder, filename: String?) {
-        holder.fileName.text = filename
-
         if (holder is OCFileListGridItemViewHolder) {
+            holder.fileName.text = withNameBreaks(filename)
             holder.extension?.visibility = View.GONE
+        } else {
+            holder.fileName.text = filename
         }
     }
 
@@ -96,11 +98,6 @@ internal class OCFileListItemBinder(
         val (name, extension) = FileStorageUtils.getFilenameAndExtension(filename, file.isFolder, isRTL)
         holder.bidiFilename.text = name
         holder.extension?.text = extension
-
-        if (holder is OCFileListGridItemViewHolder) {
-            holder.binding.more.visibility = View.GONE
-            holder.binding.bidiMore.setOnClickListener { fragmentInterface.onOverflowIconClicked(file, it) }
-        }
     }
 
     private fun bindSharedAvatars(holder: ListItemViewHolder, file: OCFile, user: User, showItemOptions: Boolean) {
@@ -245,5 +242,33 @@ internal class OCFileListItemBinder(
         private val TAG = OCFileListItemBinder::class.java.simpleName
 
         private const val MAX_VISIBLE_TAGS = 2
+    }
+}
+
+private const val PDF_EXTENSION = ".pdf"
+
+/** Grid cells show a PDF's first page, so its name drops the `.pdf` there. */
+internal fun gridFilename(filename: String?, isFolder: Boolean): String? =
+    if (!isFolder && filename != null && filename.length > PDF_EXTENSION.length &&
+        filename.endsWith(PDF_EXTENSION, ignoreCase = true)
+    ) {
+        filename.dropLast(PDF_EXTENSION.length)
+    } else {
+        filename
+    }
+
+private const val ZERO_WIDTH_SPACE = '\u200B'
+private val NAME_SEPARATORS = charArrayOf('-', '_', '.')
+
+/**
+ * Lets a grid name wrap after `-`, `_` and `.` as well as at spaces. With hyphenation off, Android
+ * only wraps at spaces, so `MikaylaTG-Some` would otherwise be cut mid-word.
+ */
+internal fun withNameBreaks(name: String?): String? = name?.let {
+    buildString(it.length + it.length / 4) {
+        for (char in it) {
+            append(char)
+            if (char in NAME_SEPARATORS) append(ZERO_WIDTH_SPACE)
+        }
     }
 }
