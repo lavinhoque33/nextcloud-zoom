@@ -54,7 +54,54 @@ class FileLockingHelperTest {
         Assert.assertTrue(FileLockingHelper.canUserUnlockFile(USER_NAME, file))
     }
 
+    @Test
+    fun ownTokenLock_canUnlockByForce() {
+        val file = lockedFile(FileLockType.TOKEN, lockHolder = USER_NAME, fileOwner = OTHER_USER)
+        Assert.assertTrue(FileLockingHelper.canUserUnlockFile(USER_NAME, file))
+        Assert.assertTrue(FileLockingHelper.isForcedUnlock(USER_NAME, file))
+    }
+
+    @Test
+    fun ownFileLockedByOthers_canUnlockByForce() {
+        listOf(
+            lockedFile(FileLockType.COLLABORATIVE, lockHolder = "text", fileOwner = USER_NAME),
+            lockedFile(FileLockType.MANUAL, lockHolder = OTHER_USER, fileOwner = USER_NAME),
+            lockedFile(FileLockType.TOKEN, lockHolder = OTHER_USER, fileOwner = USER_NAME)
+        ).forEach { file ->
+            Assert.assertTrue("${file.lockType}", FileLockingHelper.canUserUnlockFile(USER_NAME, file))
+            Assert.assertTrue("${file.lockType}", FileLockingHelper.isForcedUnlock(USER_NAME, file))
+        }
+    }
+
+    @Test
+    fun otherUsersFileLockedByOthers_cannotUnlock() {
+        FileLockType.entries.forEach { type ->
+            val file = lockedFile(type, lockHolder = OTHER_USER, fileOwner = OTHER_USER)
+            Assert.assertFalse("$type", FileLockingHelper.canUserUnlockFile(USER_NAME, file))
+        }
+    }
+
+    @Test
+    fun appNamedLikeUser_cannotUnlockOtherUsersFile() {
+        val file = lockedFile(FileLockType.COLLABORATIVE, lockHolder = USER_NAME, fileOwner = OTHER_USER)
+        Assert.assertFalse(FileLockingHelper.canUserUnlockFile(USER_NAME, file))
+    }
+
+    @Test
+    fun ownManualLock_isNotForced() {
+        val file = lockedFile(FileLockType.MANUAL, lockHolder = USER_NAME, fileOwner = USER_NAME)
+        Assert.assertFalse(FileLockingHelper.isForcedUnlock(USER_NAME, file))
+    }
+
+    private fun lockedFile(type: FileLockType, lockHolder: String, fileOwner: String) = OCFile("/foo.md").apply {
+        isLocked = true
+        lockType = type
+        lockOwnerId = lockHolder
+        ownerId = fileOwner
+    }
+
     companion object {
         private const val USER_NAME = "user"
+        private const val OTHER_USER = "bloop"
     }
 }

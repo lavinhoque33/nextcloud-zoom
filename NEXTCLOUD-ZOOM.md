@@ -59,6 +59,20 @@ Names wrap at spaces and after `-`, `_` and `.`, so `MikaylaTG-Some Low Level Du
 The ⋮ button sits on the top-right corner of the thumbnail instead of next to the name, and PDF names leave
 out `.pdf` because the thumbnail already shows the page. The list view and file details show full names.
 
+## Unlocking files
+
+A lock on the server stays until its holder releases it, or until the `files_lock` app's timeout, which is off by
+default. Text versions before 9.0.3 (Nextcloud 35.0.4) keep their lock when an editor disappears without ending its
+session, for example when Android kills the app or a browser tab crashes; newer ones clear such locks with a background
+job. Leaving the app's text editor with Back ends the session. For a file you own,
+**Force unlock** in its menu (file list, file details and previews) removes any lock after a warning. Your own manual
+lock keeps the plain **Unlock file**. Files owned by someone else and locked by someone else can't be unlocked: the
+server refuses it.
+
+Code: `FileLockingHelper.kt` (who may unlock), `FileLockToggle.kt` (confirmation, request and refresh),
+`FileActionsBottomSheet.kt` (upstream hides every action of a locked file; the fork doesn't) and
+`TextEditorWebView.closeEditor` (Back).
+
 ## Refreshing thumbnails
 
 A file changed on the server's disk (by a cloud sync, SFTP or SMB) keeps the thumbnail of its old version:

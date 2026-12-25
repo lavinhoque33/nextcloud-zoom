@@ -78,31 +78,20 @@ class FileActionsViewModel @Inject constructor(
         inSingleFileFragment: Boolean = false
     ) {
         viewModelScope.launch(Dispatchers.IO) {
-            val toHide = getHiddenActions(componentsGetter, numberOfAllFiles, files, isOverflow, inSingleFileFragment)
-            val availableActions = getActionsToShow(additionalFilter, toHide, files)
+            val menuFilter = filterFactory.newInstance(
+                numberOfAllFiles ?: 1,
+                files.toList(),
+                componentsGetter,
+                isOverflow ?: false,
+                currentAccountProvider.user
+            )
+            val toHide = menuFilter.getToHide(inSingleFileFragment)
+            val availableActions = FileAction.getActions(files, menuFilter.isForcedUnlock)
+                .filter { additionalFilter == null || it.id !in additionalFilter }
+                .filter { it.id !in toHide }
             updateStateLoaded(files, availableActions)
         }
     }
-
-    private fun getHiddenActions(
-        componentsGetter: ComponentsGetter,
-        numberOfAllFiles: Int?,
-        files: Collection<OCFile>,
-        isOverflow: Boolean?,
-        inSingleFileFragment: Boolean
-    ): List<Int> = filterFactory.newInstance(
-        numberOfAllFiles ?: 1,
-        files.toList(),
-        componentsGetter,
-        isOverflow ?: false,
-        currentAccountProvider.user
-    )
-        .getToHide(inSingleFileFragment)
-
-    private fun getActionsToShow(additionalFilter: IntArray?, toHide: List<Int>, files: Collection<OCFile>) =
-        FileAction.getActions(files)
-            .filter { additionalFilter == null || it.id !in additionalFilter }
-            .filter { it.id !in toHide }
 
     private fun updateStateLoaded(files: Collection<OCFile>, availableActions: List<FileAction>) {
         val state: UiState = when (files.size) {
@@ -129,7 +118,8 @@ class FileActionsViewModel @Inject constructor(
         }
     }
 
-    private fun getLockedUntil(file: OCFile): Long? = if (file.lockTimestamp == 0L || file.lockTimeout == 0L) {
+    /** The server sends a zero or negative timeout for a lock that never expires. */
+    private fun getLockedUntil(file: OCFile): Long? = if (file.lockTimestamp == 0L || file.lockTimeout <= 0L) {
         null
     } else {
         (file.lockTimestamp + file.lockTimeout) * AppConstants.MILLIS_PER_SECOND

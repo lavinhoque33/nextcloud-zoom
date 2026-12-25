@@ -1,3 +1,10 @@
+## 35.1.0-zoom.15
+
+- The menu of a locked file shows its actions again. It showed only the "Locked by" line, so a file couldn't be unlocked, or anything else done with it, from the app. A lock that never expires no longer shows an "Expires" time in the past.
+- Leaving the text editor with Back now saves and closes the editing session, as its ✕ button does. Before, Back left the file "Locked by Text app" for good.
+- **Force unlock** in a file's menu removes a lock left behind by an app (such as "Locked by Text app"), another device or another user, after asking you to confirm. It works for files you own, from the file list, file details and previews.
+- Locking or unlocking a file from a preview, file details or the audio player now takes effect; before, only the file list's menu did anything.
+
 ## 35.1.0-zoom.14
 
 - **Refresh thumbnails** in a folder's menu makes new thumbnails for every file in the folder and its subfolders, for files changed outside Nextcloud. It needs the Preview Refresh server app in `server/previewrefresh/`, which also adds a nightly `occ previewrefresh:refresh` cleanup of outdated thumbnails.

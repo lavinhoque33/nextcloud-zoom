@@ -61,6 +61,7 @@ enum class FileAction(
 
     // locks
     UNLOCK_FILE(R.id.action_unlock_file, R.string.unlock_file, R.drawable.ic_lock_open_white),
+    FORCE_UNLOCK_FILE(R.id.action_unlock_file, R.string.force_unlock_file, R.drawable.ic_lock_open_white),
     LOCK_FILE(R.id.action_lock_file, R.string.lock_file, R.drawable.ic_lock),
 
     // Shortcuts
@@ -84,9 +85,9 @@ enum class FileAction(
         /**
          * All file actions, in the order they should be displayed
          */
-        fun getActions(files: Collection<OCFile>): List<FileAction> {
+        fun getActions(files: Collection<OCFile>, isForcedUnlock: Boolean): List<FileAction> {
             val result = mutableListOf(
-                UNLOCK_FILE,
+                if (isForcedUnlock) FORCE_UNLOCK_FILE else UNLOCK_FILE,
                 EDIT,
                 FAVORITE,
                 UNSET_FAVORITE,
@@ -151,7 +152,6 @@ enum class FileAction(
         fun getFileDetailActions(file: OCFile?): List<Int> {
             val result = mutableSetOf(
                 R.id.action_lock_file,
-                R.id.action_unlock_file,
                 R.id.action_edit,
                 R.id.action_see_details,
                 R.id.action_move_or_copy,
@@ -261,6 +261,7 @@ enum class FileAction(
             if (files.any { it.isRecommendedFile }) {
                 val allowedForRecommended = setOf(
                     R.id.action_see_details,
+                    R.id.action_unlock_file,
                     R.id.action_set_as_wallpaper,
                     R.id.action_pin_to_homescreen,
                     R.id.action_open_file_with

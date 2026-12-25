@@ -138,6 +138,13 @@ public class FileMenuFilter {
 
 
     /**
+     * Whether the unlock action would remove a lock that isn't the user's own manual lock.
+     */
+    public boolean isForcedUnlock() {
+        return isSingleSelection() && FileLockingHelper.isForcedUnlock(userId, files.iterator().next());
+    }
+
+    /**
      * Decides what actions must be shown and hidden implementing the different rule sets.
      *
      * @param inSingleFileFragment True if this is not listing, but single file fragment, like preview or details.

@@ -12,13 +12,34 @@ import com.owncloud.android.lib.resources.files.model.FileLockType
 
 object FileLockingHelper {
     /**
-     * Checks whether the given `userId` can unlock the [OCFile].
+     * Checks whether the server lets the given `userId` unlock the [OCFile]: a file's owner may remove any lock,
+     * everybody else only the locks they hold themselves.
      */
     @JvmStatic
-    fun canUserUnlockFile(userId: String, file: OCFile): Boolean {
-        if (!file.isLocked || file.lockOwnerId == null || file.lockType != FileLockType.MANUAL) {
+    fun canUserUnlockFile(userId: String?, file: OCFile): Boolean {
+        if (!file.isLocked || userId == null) {
             return false
         }
-        return file.lockOwnerId == userId
+        val holdsLock = file.lockOwnerId == userId && file.lockType != FileLockType.COLLABORATIVE
+        return holdsLock || file.ownerId == userId
+    }
+
+    /**
+     * Whether unlocking the [OCFile] takes the lock away from an app, a device or another user, rather than
+     * releasing the lock `userId` set by hand.
+     */
+    @JvmStatic
+    fun isForcedUnlock(userId: String?, file: OCFile): Boolean =
+        file.isLocked && (file.lockType != FileLockType.MANUAL || file.lockOwnerId != userId)
+
+    fun OCFile.copyLockFrom(other: OCFile) {
+        isLocked = other.isLocked
+        lockType = other.lockType
+        lockOwnerId = other.lockOwnerId
+        lockOwnerDisplayName = other.lockOwnerDisplayName
+        lockOwnerEditor = other.lockOwnerEditor
+        lockTimestamp = other.lockTimestamp
+        lockTimeout = other.lockTimeout
+        lockToken = other.lockToken
     }
 }

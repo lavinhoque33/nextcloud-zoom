@@ -423,7 +423,7 @@ class PreviewMediaFragment :
         setFile(updatedFile)
         val fileNew = getFile()
         if (fileNew != null) {
-            showFileActions(file)
+            showFileActions(fileNew)
         }
     }
 
@@ -456,7 +456,7 @@ class PreviewMediaFragment :
     }
 
     private fun showFileActions(file: OCFile) {
-        val additionalFilter = FileAction.getFilePreviewActions(getFile())
+        val additionalFilter = FileAction.getFilePreviewActions(file)
         val fragmentManager = childFragmentManager
         newInstance(file, false, additionalFilter)
             .setResultListener(fragmentManager, this) { itemId: Int -> this.onFileActionChosen(itemId) }

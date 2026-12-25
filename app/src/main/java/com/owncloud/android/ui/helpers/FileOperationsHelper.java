@@ -29,6 +29,7 @@ import android.text.TextUtils;
 import android.view.View;
 import android.webkit.MimeTypeMap;
 
+import com.nextcloud.android.files.FileLockToggle;
 import com.nextcloud.client.account.CurrentAccountProvider;
 import com.nextcloud.client.account.User;
 import com.nextcloud.client.jobs.BackgroundJobManager;
@@ -69,7 +70,6 @@ import com.owncloud.android.ui.activity.TextEditorWebView;
 import com.owncloud.android.ui.dialog.SendFilesDialog;
 import com.owncloud.android.ui.dialog.SendShareDialog;
 import com.owncloud.android.ui.events.FavoriteEvent;
-import com.owncloud.android.ui.events.FileLockEvent;
 import com.owncloud.android.ui.events.SyncEventFinished;
 import com.owncloud.android.ui.fragment.OCFileListFragment;
 import com.owncloud.android.utils.EncryptionUtils;
@@ -981,9 +981,7 @@ public class FileOperationsHelper {
     }
 
     public void toggleFileLock(OCFile file, boolean shouldBeLocked) {
-        if (file.isLocked() != shouldBeLocked) {
-            EventBus.getDefault().post(new FileLockEvent(file.getRemotePath(), shouldBeLocked));
-        }
+        new FileLockToggle(fileActivity).toggle(file, shouldBeLocked);
     }
 
     public void renameFile(ServerFileInterface file, String newFilename) {

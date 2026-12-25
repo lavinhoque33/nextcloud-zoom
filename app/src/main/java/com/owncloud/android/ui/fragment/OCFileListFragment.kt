@@ -39,7 +39,6 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.android.material.snackbar.Snackbar
-import com.nextcloud.android.lib.resources.files.ToggleFileLockRemoteOperation
 import com.nextcloud.client.account.User
 import com.nextcloud.client.device.DeviceInfo
 import com.nextcloud.client.di.Injectable
@@ -103,7 +102,6 @@ import com.owncloud.android.ui.events.ChangeMenuEvent
 import com.owncloud.android.ui.events.CommentsEvent
 import com.owncloud.android.ui.events.EncryptionEvent
 import com.owncloud.android.ui.events.FavoriteEvent
-import com.owncloud.android.ui.events.FileLockEvent
 import com.owncloud.android.ui.events.SearchEvent
 import com.owncloud.android.ui.fragment.FileFragment.ContainerActivity
 import com.owncloud.android.ui.fragment.helper.ParentFolderFinder
@@ -1478,34 +1476,6 @@ open class OCFileListFragment :
     @Subscribe(threadMode = ThreadMode.MAIN)
     fun onEncryptionEvent(event: EncryptionEvent) {
         event.onResult(this)
-    }
-
-    @Subscribe(threadMode = ThreadMode.MAIN)
-    fun onFileLockEvent(event: FileLockEvent) {
-        lifecycleScope.launch {
-            val client = clientRepository.getNextcloudClient()
-            if (client == null) {
-                Log_OC.e(TAG, "Cannot toggle lock for ${event.filePath}: client is not available")
-                showFileLockError()
-                return@launch
-            }
-
-            val result = withContext(Dispatchers.IO) {
-                ToggleFileLockRemoteOperation(event.shouldLock, event.filePath).execute(client)
-            }
-            if (!result.isSuccess) {
-                Log_OC.e(TAG, "Cannot toggle lock for ${event.filePath}: ${result.code}")
-                showFileLockError()
-                return@launch
-            }
-
-            onRefresh()
-        }
-    }
-
-    private fun showFileLockError() {
-        val recyclerView = recyclerView ?: return
-        Snackbar.make(recyclerView, R.string.error_file_lock, Snackbar.LENGTH_LONG).show()
     }
     //endregion
 

@@ -20,7 +20,6 @@ import androidx.annotation.IdRes
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.os.BundleCompat
 import androidx.core.os.bundleOf
-import androidx.core.view.isNotEmpty
 import androidx.core.view.isVisible
 import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.LifecycleOwner
@@ -121,6 +120,8 @@ class FileActionsBottomSheet :
 
     private fun handleState(state: FileActionsViewModel.UiState) {
         toggleLoadingOrContent(state)
+        // Recreating the view delivers the loaded state twice: the kept one and the reloaded one.
+        binding.fileActionsList.removeAllViews()
         when (state) {
             is FileActionsViewModel.UiState.LoadedForSingleFile -> {
                 loadFileThumbnail(state.titleFile)
@@ -204,10 +205,6 @@ class FileActionsBottomSheet :
     }
 
     private fun displayActions(file: OCFile?, actions: List<FileAction>) {
-        if (binding.fileActionsList.isNotEmpty()) {
-            return
-        }
-
         actions.forEach { action ->
             val view = inflateActionView(action)
             binding.fileActionsList.addView(view)

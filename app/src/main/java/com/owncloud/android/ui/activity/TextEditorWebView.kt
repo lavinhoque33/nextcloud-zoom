@@ -11,7 +11,9 @@ package com.owncloud.android.ui.activity
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import androidx.activity.addCallback
 import androidx.core.net.toUri
+import androidx.lifecycle.lifecycleScope
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
 import com.nextcloud.android.common.ui.util.PlatformThemeUtil
@@ -21,7 +23,11 @@ import com.nextcloud.utils.SnackbarUtil
 import com.owncloud.android.R
 import com.owncloud.android.datamodel.OCFile
 import com.owncloud.android.ui.asynctasks.TextEditorLoadUrlTask
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.seconds
 
 class TextEditorWebView : EditorWebView() {
     @Inject
@@ -30,7 +36,21 @@ class TextEditorWebView : EditorWebView() {
     @Inject
     lateinit var deviceInfo: DeviceInfo
 
+    private var closeJob: Job? = null
+
     companion object {
+        /**
+         * Clicks the Text app's own close button. It saves, ends the editing session, which releases the lock on the
+         * file, and then calls [EditorWebView.MobileInterface.close].
+         */
+        private const val CLICK_CLOSE_BUTTON = """
+            (() => {
+                const button = document.querySelector('#direct-editor button.icon-close');
+                button?.click();
+                return button !== null;
+            })()
+        """
+        private val CLOSE_TIMEOUT = 5.seconds
         fun startTextEditor(file: OCFile?, context: Context?) {
             val context = context ?: return
             val file = file ?: return
@@ -54,6 +74,8 @@ class TextEditorWebView : EditorWebView() {
             finish()
         }
 
+        onBackPressedDispatcher.addCallback(this) { closeEditor() }
+
         user.ifPresent {
             val editor = editorUtils.getAvailableEditor(it, file?.mimeType)
 
@@ -76,6 +98,21 @@ class TextEditorWebView : EditorWebView() {
 
             webView.setDownloadListener { url, _, _, _, _ -> downloadFile(url.toUri(), fileName) }
             loadUrl(intent.getStringExtra(EXTRA_URL))
+        }
+    }
+
+    /**
+     * Without ending the editing session first the server would keep the file locked by the Text app.
+     */
+    private fun closeEditor() {
+        if (closeJob != null) return
+
+        closeJob = lifecycleScope.launch {
+            delay(CLOSE_TIMEOUT)
+            finish()
+        }
+        webView.evaluateJavascript(CLICK_CLOSE_BUTTON) { isClosing ->
+            if (isClosing != "true") finish()
         }
     }
 

@@ -972,7 +972,7 @@ class FileDisplayActivity :
             null
         }
 
-    private val topFileListFragment: OCFileListFragment?
+    val topFileListFragment: OCFileListFragment?
         get() = lastFragment() as? OCFileListFragment ?: listOfFilesFragment
 
     /**

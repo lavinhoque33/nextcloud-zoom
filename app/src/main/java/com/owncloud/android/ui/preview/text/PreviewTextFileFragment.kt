@@ -182,13 +182,11 @@ class PreviewTextFileFragment : PreviewTextFragment() {
         val storageManager = containerActivity?.storageManager ?: return
 
         file = storageManager.getFileById(currentFile.fileId)
-        if (file != null) {
-            showFileActions(currentFile)
-        }
+        file?.let(::showFileActions)
     }
 
     private fun showFileActions(actionsFile: OCFile) {
-        val additionalFilter = FileAction.getFilePreviewActions(file)
+        val additionalFilter = FileAction.getFilePreviewActions(actionsFile)
         FileActionsBottomSheet.newInstance(actionsFile, false, additionalFilter)
             .setResultListener(childFragmentManager, this) { itemId -> onFileActionChosen(itemId) }
             .show(childFragmentManager, TAG_FILE_ACTIONS)

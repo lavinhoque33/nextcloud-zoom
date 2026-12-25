@@ -183,7 +183,7 @@ class PreviewPlaybackFragment :
             val additionalFilter = FileAction.getFilePreviewActions(actionsFile)
             FileActionsBottomSheet.newInstance(actionsFile, false, additionalFilter)
                 .setResultListener(childFragmentManager, viewLifecycleOwner) { itemId: Int ->
-                    onFileActionChosen(itemId)
+                    onFileActionChosen(itemId, actionsFile)
                 }
                 .show(childFragmentManager, "actions")
         }
@@ -218,7 +218,7 @@ class PreviewPlaybackFragment :
         }
     }
 
-    private fun onFileActionChosen(itemId: Int) {
+    private fun onFileActionChosen(itemId: Int, file: OCFile) {
         val previewActivity = previewActivity ?: return
 
         when (itemId) {
